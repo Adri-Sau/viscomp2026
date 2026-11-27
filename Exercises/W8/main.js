@@ -9,8 +9,15 @@ main();
 
 // == HELPER FUNCTION FOR TASK 3a ==
 function calcVertexColor(pCoordinate) {
-  // TODO: assign a new color
-  return vec4.fromValues(0.3, 0.3, 0.3, 1.0);
+  const y = pCoordinate[1];
+
+  if (y < -8) {
+    return vec4.fromValues(1.0, 0.0, 0.0, 1.0);
+  } else if (y < 9) {
+    return vec4.fromValues(0.0, 1.0, 0.0, 1.0);
+  } else {
+    return vec4.fromValues(0.0, 0.0, 1.0, 1.0);
+  }
 }
 // ==== END HELPER FUNCTION ====
 
@@ -49,7 +56,7 @@ function main() {
   for (var i = 0; i < mesh.vertices.length; i++) {
     mesh.vertexNormals[i] = 0;
   }
-  
+
   // helper function: returns the 3 numbers of vertex `index` from a flat array
   // (3 numbers per vertex, such as mesh.vertices or mesh.vertexNormals) as a vec3
   function vec3FromArray(array, index) {
@@ -57,7 +64,7 @@ function main() {
   }
 
   // ======== TASK 2 ========
-  
+
   // go through all triangles
   for (var i = 0; i < mesh.indices.length/3; i++) {
 
@@ -67,22 +74,40 @@ function main() {
     var v2 = vec3FromArray(mesh.vertices, mesh.indices[3*i+2]);
 
     // compute edges `a` and `b`
-    // TODO ...
+    const a = vec3.create();
+    const b = vec3.create();
+
+    vec3.subtract(a, v1, v0);
+    vec3.subtract(b, v2, v0);
 
     // normal is normalized cross product of edges
-    // TODO ...
+    const normal = vec3.create();
+
+    vec3.cross(normal, a, b);
+    vec3.normalize(normal, normal);
 
     // add normal to all vertex normals of this triangle
     // (Hint: mesh.vertexNormals is a flat array of single numbers, 3 per vertex: [x0, y0, z0, x1, y1, z1, ...].
     // Its length is 3 * number of vertices. The x, y and z of vertex v sit at index 3*v, 3*v+1 and 3*v+2,
     // so add the normal one component at a time.)
-    // TODO ...
+    for (let j = 0; j < 3; j++) {
+      const vertexIndex = mesh.indices[3 * i + j];
+
+      for (let k = 0; k < 3; k++) {
+        mesh.vertexNormals[3 * vertexIndex + k] += normal[k];
+      }
+    }
   }
-  
-  // since we've added normals of all triangles a vertex is connected to, 
+
+  // since we've added normals of all triangles a vertex is connected to,
   // we need to normalize the vertex normals
-  for (var i = 0; i < mesh.vertexNormals.length/3; i++) {
-    // TODO ...
+  for (var i = 0; i < mesh.vertexNormals.length / 3; i++) {
+    const n = vec3FromArray(mesh.vertexNormals, i)
+    vec3.normalize(n, n)
+
+    for (let k = 0; k < 3; k++) {
+      mesh.vertexNormals[3 * i + k] = n[k];
+    }
   }
   // ====== END TASK 2 ======
 
@@ -91,17 +116,21 @@ function main() {
   // initialize the color array. A color has 4 numbers (r, g, b, a), so the array needs
   // 4 numbers per vertex: [r0, g0, b0, a0, r1, g1, b1, a1, ...]. (Hint: mesh.vertices has
   // 3 numbers per vertex, so the number of vertices is mesh.vertices.length / 3.)
-  // TODO ...
+  mesh.vertexColors = [];
 
   // for each vertex set a custom color (calcVertexColor returns a vec4)
   // (Hint: calcVertexColor is our own helper function at the very top of this file, above main.
   // It takes the position of one vertex as a vec3, e.g. from vec3FromArray(mesh.vertices, i), and
   // returns its color. The template version returns the same grey for every vertex, so change it
   // there to pick a color based on the position.)
-  // TODO ...
+  for (let i = 0; i < mesh.vertices.length / 3; i++) {
+    const position = vec3FromArray(mesh.vertices, i);
+    const color = calcVertexColor(position);
+
+    mesh.vertexColors.push(color[0], color[1], color[2], color[3]);
+  }
 
   // ====== END TASK 3a ======
-  
   // Initialize a shader program; this is where all the lighting
   // for the vertices and so forth is established.
   const shaderProgram = initShaderProgram(gl, vsSource, fsSource);
@@ -109,16 +138,53 @@ function main() {
   // ======== TASK 1a ========
 
   // Vertices
-  // TODO ...
+  const positionBuffer = gl.createBuffer();
+  gl.bindBuffer(gl.ARRAY_BUFFER, positionBuffer);
+  gl.bufferData(
+    gl.ARRAY_BUFFER,
+    new Float32Array(mesh.vertices),
+    gl.STATIC_DRAW
+  );
+
+  const positionLocation = gl.getAttribLocation(shaderProgram, "aVertexPosition");
+  gl.vertexAttribPointer(positionLocation, 3, gl.FLOAT, false, 0, 0);
+  gl.enableVertexAttribArray(positionLocation);
+
 
   // Vertex Normals
-  // TODO ...
+  const normalBuffer = gl.createBuffer();
+  gl.bindBuffer(gl.ARRAY_BUFFER, normalBuffer);
+  gl.bufferData(
+    gl.ARRAY_BUFFER,
+    new Float32Array(mesh.vertexNormals),
+    gl.STATIC_DRAW
+  );
+
+  const normalLocation = gl.getAttribLocation(shaderProgram, "aVertexNormal");
+  gl.vertexAttribPointer(normalLocation, 3, gl.FLOAT, false, 0, 0);
+  gl.enableVertexAttribArray(normalLocation);
 
   // Vertex Colors (added in Task 3a, leave this empty until then)
-  // TODO ...
+  const colorBuffer = gl.createBuffer();
+  gl.bindBuffer(gl.ARRAY_BUFFER, colorBuffer);
+  gl.bufferData(
+    gl.ARRAY_BUFFER,
+    new Float32Array(mesh.vertexColors),
+    gl.STATIC_DRAW
+  );
+
+  const colorLocation = gl.getAttribLocation(shaderProgram, "aVertexColor");
+  gl.vertexAttribPointer(colorLocation, 4, gl.FLOAT, false, 0, 0);
+  gl.enableVertexAttribArray(colorLocation);
 
   // Faces (i.e., vertex indices for forming the triangles)
-  // TODO ...
+  const indexBuffer = gl.createBuffer();
+  gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, indexBuffer);
+  gl.bufferData(
+    gl.ELEMENT_ARRAY_BUFFER,
+    new Uint16Array(mesh.indices),
+    gl.STATIC_DRAW
+  );
 
   // ====== END TASK 1a ======
 
@@ -142,7 +208,7 @@ function main() {
     // define a light position in camera coordinates
     let r = 55.0;
     var lightPos = vec4.fromValues(Math.sin(Math.PI/2) * r, Math.cos(Math.PI/2) * r, -60.0, 1.0);
-    
+
     // build the projection and model-view matrices
     const fieldOfView = (45 * Math.PI) / 180; // in radians
     const aspect = gl.canvas.clientWidth / gl.canvas.clientHeight;
@@ -154,9 +220,9 @@ function main() {
     // maps object space to camera space
     // translation by (0, -25, -60), rotation by -pi/2 around x, rotation by pi/3 around z
     const modelViewMatrix = mat4.fromValues(
-           0.5,       0,  -0.86602,       0, 
-      -0.86602,       0,      -0.5,       0, 
-             0,       1,         0,       0, 
+           0.5,       0,  -0.86602,       0,
+      -0.86602,       0,      -0.5,       0,
+             0,       1,         0,       0,
              0,     -25,       -60,       1
       );
 
@@ -166,20 +232,26 @@ function main() {
     // (Hint: rotationAngle is the time in seconds since the start. It is updated at the end of
     // render, so you can use it directly as the rotation angle in radians. Multiply or divide it
     // to change the speed.)
-    // TODO ...
+    mat4.rotate(modelViewMatrix, modelViewMatrix, rotationAngle, [0, 0, 1]);
 
     // ====== END TASK 3b ======
 
     // ======== TASK 1b ========
 
     // set the shader program
-    // TODO ...
+    gl.useProgram(shaderProgram);
 
     // bind the location of the uniform variables
-    // TODO ...
+    const modelViewLocation = gl.getUniformLocation(shaderProgram, "uModelViewMatrix");
+    const projectionLocation = gl.getUniformLocation(shaderProgram, "uProjectionMatrix");
+    const lightLocation = gl.getUniformLocation(shaderProgram, "uLightPos");
+
+    gl.uniformMatrix4fv(modelViewLocation, false, modelViewMatrix);
+    gl.uniformMatrix4fv(projectionLocation, false, projectionMatrix);
+    gl.uniform4fv(lightLocation, lightPos);
 
     // finally, draw the mesh
-    // TODO ...
+    gl.drawElements(gl.TRIANGLES, mesh.indices.length, gl.UNSIGNED_SHORT, 0);
 
     // ====== END TASK 1b ======
 

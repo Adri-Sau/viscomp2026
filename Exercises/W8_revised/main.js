@@ -13,6 +13,17 @@ main();
 
 // == HELPER FUNCTION FOR TASK 3a ==
 function calcVertexColor(pCoordinate) {
+  var y = pCoordinate[1];
+
+  if (y <= -8) {
+    return vec4.fromValues(0, 0, 1, 1);
+  }
+  else if (y < 9) {
+    return vec4.fromValues(0, 1, 0, 1);
+  }
+  else {
+    return vec4.fromValues(1, 0, 0, 1);
+  }
   // TODO: assign a new color
   return vec4.fromValues(0.3, 0.3, 0.3, 1.0);
 }
@@ -82,7 +93,7 @@ function main() {
   // The loader adds more properties that this exercise doesn't use. The section "The mesh object"
   // in the readme lists them and shows examples. To look at the mesh yourself, use console.log(mesh).
 
-  
+
   // helper function: returns the 3 numbers of vertex `index` from a flat array
   // (3 numbers per vertex, such as mesh.vertices or mesh.vertexNormals) as a vec3
   function vec3FromArray(array, index) {
@@ -94,9 +105,9 @@ function main() {
   // Task 1 used the normals from the file. Now you compute your own, so they have to start at zero.
   // Begin Task 2 by removing the slashes in front of the next three lines. The baubles turn flat
   // and dark, and they get their shading back once your normals are done.
-  // for (var i = 0; i < mesh.vertices.length; i++) {
-  //   mesh.vertexNormals[i] = 0;
-  // }
+  for (var i = 0; i < mesh.vertices.length; i++) {
+    mesh.vertexNormals[i] = 0;
+  }
 
   // go through all triangles
   for (var i = 0; i < mesh.indices.length/3; i++) {
@@ -107,22 +118,42 @@ function main() {
     var v2 = vec3FromArray(mesh.vertices, mesh.indices[3*i+2]);
 
     // compute edges `a` and `b`
-    // TODO ...
+    var a = vec3.create();
+    var b = vec3.create();
+
+    vec3.subtract(a, v1, v0);
+    vec3.subtract(b, v2, v0);
+
 
     // normal is normalized cross product of edges
-    // TODO ...
+    var normal = vec3.create();
+    vec3.cross(normal, a, b);
+    vec3.normalize(normal, normal);
 
     // add normal to all vertex normals of this triangle
     // (Hint: mesh.vertexNormals is a flat array of single numbers, 3 per vertex: [x0, y0, z0, x1, y1, z1, ...].
     // Its length is 3 * number of vertices. The x, y and z of vertex v sit at index 3*v, 3*v+1 and 3*v+2,
     // so add the normal one component at a time.)
-    // TODO ...
+    for (var j = 0; j < 3; j++) {
+      var index = mesh.indices[3 * i + j];
+
+      mesh.vertexNormals[3 * index] += normal[0];
+      mesh.vertexNormals[3 * index + 1] += normal[1];
+      mesh.vertexNormals[3 * index + 2] += normal[2];
+    }
+
   }
-  
-  // since we've added normals of all triangles a vertex is connected to, 
+
+  // since we've added normals of all triangles a vertex is connected to,
   // we need to normalize the vertex normals
   for (var i = 0; i < mesh.vertexNormals.length/3; i++) {
-    // TODO ...
+    var n = vec3FromArray(mesh.vertexNormals, i);
+    vec3.normalize(n, n);
+
+    mesh.vertexNormals[3 * i] = n[0];
+    mesh.vertexNormals[3 * i + 1] = n[1];
+    mesh.vertexNormals[3 * i + 2] = n[2];
+
   }
   // ====== END TASK 2 ======
 
@@ -131,17 +162,27 @@ function main() {
   // initialize the color array. A color has 4 numbers (r, g, b, a), so the array needs
   // 4 numbers per vertex: [r0, g0, b0, a0, r1, g1, b1, a1, ...]. (Hint: mesh.vertices has
   // 3 numbers per vertex, so the number of vertices is mesh.vertices.length / 3.)
-  // TODO ...
+  mesh.vertexColors = new Array(mesh.vertices.length / 3 * 4).fill(0);
+
+
 
   // for each vertex set a custom color (calcVertexColor returns a vec4)
   // (Hint: calcVertexColor is our own helper function at the very top of this file, above main.
   // It takes the position of one vertex as a vec3, e.g. from vec3FromArray(mesh.vertices, i), and
   // returns its color. The template version returns the same grey for every vertex, so change it
   // there to pick a color based on the position.)
-  // TODO ...
+  for (var i = 0; i < mesh.vertices.length / 3; i++) {
+    var pos = vec3FromArray(mesh.vertices, i);
+    var col = calcVertexColor(pos);
+
+    mesh.vertexColors[4 * i] = col[0];
+    mesh.vertexColors[4 * i + 1] = col[1];
+    mesh.vertexColors[4 * i + 2] = col[2];
+    mesh.vertexColors[4 * i + 3] = col[3];
+  }
 
   // ====== END TASK 3a ======
-  
+
   // Initialize a shader program; this is where all the lighting
   // for the vertices and so forth is established.
   const shaderProgram = initShaderProgram(gl, vsSource, fsSource);
@@ -167,11 +208,20 @@ function main() {
 
   // Vertex Normals: this is your part. Connect mesh.vertexNormals to the attribute aVertexNormal.
   // It works exactly like the block above. Copy the six lines and change the array and the attribute name.
-  // TODO ...
+  var normalBuffer = gl.createBuffer();
+  gl.bindBuffer(gl.ARRAY_BUFFER, normalBuffer);
+  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(mesh.vertexNormals), gl.STATIC_DRAW);
+  var normal = gl.getAttribLocation(shaderProgram, "aVertexNormal");
+  gl.vertexAttribPointer(normal, 3, gl.FLOAT, false, 0, 0);
+  gl.enableVertexAttribArray(normal);
 
   // Vertex Colors (added in Task 3a, leave this empty until then)
-  // TODO ...
-
+  var colorBuffer = gl.createBuffer();
+  gl.bindBuffer(gl.ARRAY_BUFFER, colorBuffer);
+  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(mesh.vertexColors), gl.STATIC_DRAW);
+  var color = gl.getAttribLocation(shaderProgram, "aVertexColor");
+  gl.vertexAttribPointer(color, 4, gl.FLOAT, false, 0, 0);
+  gl.enableVertexAttribArray(color);
   // Faces (i.e., vertex indices for forming the triangles): this block is done for you.
   // The buffer says which three vertices form each triangle. It is not an attribute, so it
   // doesn't go through gl.getAttribLocation. gl.drawElements reads it directly.
@@ -201,7 +251,7 @@ function main() {
     // define a light position in camera coordinates
     let r = 55.0;
     var lightPos = vec4.fromValues(Math.sin(Math.PI/2) * r, Math.cos(Math.PI/2) * r, -60.0, 1.0);
-    
+
     // build the projection and model-view matrices
     const fieldOfView = (45 * Math.PI) / 180; // in radians
     const aspect = gl.canvas.clientWidth / gl.canvas.clientHeight;
@@ -213,9 +263,9 @@ function main() {
     // maps object space to camera space
     // translation by (0, -25, -60), rotation by -pi/2 around x, rotation by pi/3 around z
     const modelViewMatrix = mat4.fromValues(
-           0.5,       0,  -0.86602,       0, 
-      -0.86602,       0,      -0.5,       0, 
-             0,       1,         0,       0, 
+           0.5,       0,  -0.86602,       0,
+      -0.86602,       0,      -0.5,       0,
+             0,       1,         0,       0,
              0,     -25,       -60,       1
       );
 
@@ -225,7 +275,7 @@ function main() {
     // (Hint: rotationAngle is the time in seconds since the start. It is updated at the end of
     // render, so you can use it directly as the rotation angle in radians. Multiply or divide it
     // to change the speed.)
-    // TODO ...
+    mat4.rotateZ(modelViewMatrix, modelViewMatrix, rotationAngle);
 
     // ====== END TASK 3b ======
 
@@ -250,7 +300,7 @@ function main() {
     //
     // You should see: the light moves from the camera to the right side. Most of each bauble is
     // now in the shadow, so the picture gets darker. That is correct.
-    // TODO ...
+    gl.uniform4fv(gl.getUniformLocation(shaderProgram, "uLightPos"), lightPos)
 
     // finally, draw the mesh: this line is done for you. It draws all triangles from the index buffer.
     gl.drawElements(gl.TRIANGLES, mesh.indices.length, gl.UNSIGNED_SHORT, 0);

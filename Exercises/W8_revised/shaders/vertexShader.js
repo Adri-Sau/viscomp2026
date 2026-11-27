@@ -2,6 +2,7 @@ export default `
   // attributes: inputs with a different value for every vertex. main.js fills them in Task 1a.
   attribute vec4 aVertexPosition;
   attribute vec3 aVertexNormal;
+  attribute vec4 aVertexColor;
 
   // ======== TASK 3a ========
   // add the vertex color attribute (a vec4: r, g, b, a)
@@ -23,14 +24,14 @@ export default `
     position = uModelViewMatrix * position;
     normal = (uModelViewMatrix * vec4(normal, 0.0)).xyz;
     normal = normalize(normal);
-    
+
     // compute the light direction
     vec3 vecToLight = normalize(lightPos.xyz - position.xyz);
-    
+
     // the intensity is proportional to the angle between the surface and the light direction
     float diffuseIntensity = dot(normal, vecToLight);
     diffuseIntensity = clamp(diffuseIntensity, 0.0, 1.0);
-    
+
     return diffuseIntensity;
   }
 
@@ -45,9 +46,9 @@ export default `
 
     // ======== TASK 3a ========
     // TODO: use the vertex color instead of the constant grey
-    vColor = vec4(0.3, 0.3, 0.3, 1.0) * (diffuseIntensity + ambientIntensity);
+    vColor = aVertexColor * (diffuseIntensity + ambientIntensity);
     // ====== END TASK 3a ======
-    
+
     // make sure we don't overshoot
     vColor = clamp(vColor, 0.0, 1.0);
     vColor[3] = 1.0; // alpha value
